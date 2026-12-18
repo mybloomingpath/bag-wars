@@ -5,8 +5,8 @@
 //    (for example a Bitcoin block hash you announced in advance). Same seed = same groups, so anyone can check it.
 // 3) START: first match day, "YYYY-MM-DD". Battles open at 00:00 UTC.
 //    After START never change COINS, SEED or START.
-const SEED = "";
-const START = "";
+const SEED = "test-draw-1";
+const START = "2026-12-19";
 const TURNSTILE_SITEKEY = ""; // optional bot check, see the guide
 const COINS = [
   // 1-8: strongest by holders + unique people posting (checked 18 Dec 2026). DOGE has its own chain, so it is seeded by social activity.
