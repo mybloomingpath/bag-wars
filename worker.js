@@ -12,15 +12,13 @@ const COINS = [
   // 1-8: strongest by holders + unique people posting (checked 18 Dec 2026). DOGE has its own chain, so it is seeded by social activity.
   ["DOGE", "🐕", "#ffd21f"], ["SHIB", "🐶", "#ff7a45"], ["PEPE", "🐸", "#7ed957"], ["BONK", "🔨", "#ffb02e"],
   ["PENGU", "🐧", "#9ad8ff"], ["FARTCOIN", "💨", "#b9e6c9"], ["BRETT", "🔵", "#7cc4ff"], ["TOSHI", "😼", "#8ec5ff"],
-  // 9-16: also picked by data
+  // 9-32: all equal, the draw mixes them
   ["WIF", "🧢", "#f4a3c0"], ["SPX", "📈", "#c9a7ff"], ["FLOKI", "⚡", "#7cc4ff"], ["POPCAT", "🐱", "#ffc9a3"],
   ["CASHCAT", "💵", "#a5e6a0"], ["DEGEN", "🎩", "#c9a7ff"], ["MEW", "😺", "#f7c6d9"], ["PNUT", "🐿️", "#e8b07a"],
-  // 17-31: picked by holders and/or social activity
   ["DOG", "🦮", "#ffc56b"], ["NEIRO", "🐾", "#f3c98b"], ["CATE", "🐈", "#ffb3a7"], ["MOG", "🐹", "#ffd9a0"],
   ["NPC", "😐", "#cfd8dc"], ["JIMOTHY", "🦝", "#c3ccd4"], ["BOME", "📖", "#ffe08a"], ["GIGA", "🗿", "#cfcfcf"],
-  ["USELESS", "🗑️", "#d5d5d5"], ["TURBO", "🐢", "#8fe3a0"], ["PONKE", "🐒", "#d9b38c"], ["MOODENG", "🦛", "#d6b8f0"],
+  ["USELESS", "🗑️", "#d5d5d5"], ["TURBO", "🐢", "#8fe3a0"], ["PONKE", "🐒", "#d9b38c"], ["WASTED", "💀", "#d6b8f0"],
   ["GOAT", "🐐", "#e4dccb"], ["SNEK", "🐍", "#a8e063"], ["BABYDOGE", "🍪", "#ffdf8f"],
-  // 32: invited by the host
   ["STNK", "👔", "#a9c8f5"]
 ];
 const MAX_PER_NETWORK = 10; // votes per battle from one network
@@ -212,6 +210,18 @@ async function nick(b, env, db) {
   try { await db.prepare("UPDATE players SET nick=? WHERE uid=? AND nick IS NULL").bind(n, b.uid).run(); } catch (e) { return bad("That nickname is taken", 409); }
   return json({ ok: true });
 }
+async function apply(b, request, db) { // coin applications, read them in the D1 console
+  const t = String(b.ticker || "").trim().replace(/^\$/, "").toUpperCase(), ca = String(b.ca || "").trim(), x = String(b.x || "").trim().replace(/^@/, "");
+  if (!/^[\p{L}\p{N}]{2,15}$/u.test(t)) return bad("Ticker: 2-15 letters or numbers");
+  if (IDS.includes(t)) return bad(t + " is already in the cup");
+  if (ca && !/^[\w:.-]{20,120}$/.test(ca)) return bad("That contract address doesn't look right");
+  if (x && !/^\w{1,15}$/.test(x)) return bad("X account: just the name, like @yourcoin");
+  await db.prepare("CREATE TABLE IF NOT EXISTS requests (uid TEXT PRIMARY KEY, ticker TEXT NOT NULL, ca TEXT, x TEXT, created INTEGER NOT NULL)").run();
+  const k = await ipKey(request, "r" + Math.floor(Date.now() / DAY));
+  if (await ipCount(db, k) >= MAX_PER_NETWORK) return bad("Too many applications from this network today", 429);
+  await db.batch([db.prepare("INSERT INTO requests(uid,ticker,ca,x,created) VALUES(?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET ticker=excluded.ticker,ca=excluded.ca,x=excluded.x,created=excluded.created").bind(b.uid, t, ca || null, x || null, Date.now()), ipAdd(db, k)]);
+  return json({ ok: true });
+}
 async function adopt(b, db) {
   const c = clock(), p = await me(db, b.uid); if (!p) return bad("Join an army first", 403);
   if (c.phase !== "live") return bad("Not available right now", 409);
@@ -251,6 +261,7 @@ export default {
         if (p === "/api/join") return await join(b, request, env, db);
         if (p === "/api/vote") return await vote(b, request, db);
         if (p === "/api/gm") return await gm(b, db);
+        if (p === "/api/apply") return await apply(b, request, db);
         if (p === "/api/nick") return await nick(b, env, db);
         if (p === "/api/adopt") return await adopt(b, db);
       }
