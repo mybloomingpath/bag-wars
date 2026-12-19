@@ -81,7 +81,7 @@ function clock() {
   const now = Date.now(), groups = draw(), start = CFG.start ? Date.parse(CFG.start + "T00:00:00Z") : NaN;
   if (!groups || Number.isNaN(start)) return { now, groups, start: Number.isNaN(start) ? null : start, day: 0, phase: groups ? "drawn" : "open" };
   const day = Math.floor((now - start) / DAY) + 1;
-  return { now, groups, start, day: Math.max(0, day), phase: day < 1 ? "drawn" : day > LAST_DAY ? "done" : "live", noon: start + (day - 1) * DAY + DAY / 2, live: (now - start) % DAY >= DAY / 2 };
+  return { now, groups, start, day: Math.max(0, day), phase: day < 1 ? "drawn" : day > LAST_DAY ? "done" : "live", live: true };
 }
 
 // ---------- results: the first visitor after 00:00 UTC closes finished days, no cron needed ----------
@@ -94,13 +94,10 @@ async function settle(db, c) {
       const t = {}; for (const r of (await db.prepare("SELECT v,n,noon,last FROM tally WHERE m=?").bind(x.m).all()).results) t[r.v] = r;
       const A = t[x.a] || { n: 0, noon: 0, last: 0 }, B = t[x.b] || { n: 0, noon: 0, last: 0 };
       let w = A.n > B.n ? x.a : B.n > A.n ? x.b : null;
-      if (!w && x.m >= 48) w = A.noon !== B.noon ? (A.noon > B.noon ? x.a : x.b) : A.last !== B.last ? (A.last < B.last ? x.a : x.b) : x.a;
-      const pts = !w ? 0 : (w === x.a ? A.noon < B.noon : B.noon < A.noon) ? 20 : 10;
+      if (!w && x.m >= 48) w = A.last !== B.last ? (A.last < B.last ? x.a : x.b) : x.a;
       try {
         await db.batch([
-          db.prepare("INSERT INTO results(m,a,b,va,vb,w,pts) VALUES(?,?,?,?,?,?,?)").bind(x.m, x.a, x.b, A.n, B.n, w, pts),
-          db.prepare("UPDATE players SET played=played+1 WHERE uid IN (SELECT uid FROM preds WHERE m=?)").bind(x.m),
-          db.prepare("UPDATE players SET points=points+?,hits=hits+1 WHERE uid IN (SELECT uid FROM preds WHERE m=? AND g=?)").bind(pts, x.m, w || "-")
+          db.prepare("INSERT INTO results(m,a,b,va,vb,w,pts) VALUES(?,?,?,?,?,?,?)").bind(x.m, x.a, x.b, A.n, B.n, w, 0)
         ]);
       } catch (e) { /* another visitor closed this battle at the same moment */ }
       const row = await db.prepare("SELECT * FROM results WHERE m=?").bind(x.m).first();
@@ -150,17 +147,16 @@ async function liveCounts(db, c, list) {
 async function state(url, db) {
   const c = clock(), uid = url.searchParams.get("uid") || "", res = await settle(db, c);
   const S = c.groups ? season(c.groups, res) : { M: [], tabs: [], out: [] }, today = c.phase === "live" ? S.M.filter(x => x.day === c.day) : [];
-  const p = okUid(uid) ? await me(db, uid) : null, votes = {}, preds = {};
+  const p = okUid(uid) ? await me(db, uid) : null, votes = {};
   if (p) {
     for (const r of (await db.prepare("SELECT m,v FROM votes WHERE uid=?").bind(uid).all()).results) votes[r.m] = r.v;
-    for (const r of (await db.prepare("SELECT m,g FROM preds WHERE uid=?").bind(uid).all()).results) preds[r.m] = r.g;
   }
   return json({
     now: c.now, phase: c.phase, day: c.day, start: c.start, live: !!c.live, seed: CFG.seed, sitekey: CFG.sitekey, coins: COINS, groups: c.groups, tabs: S.tabs, out: S.out,
-    matches: S.M.map(x => { const r = res[x.m]; return r ? Object.assign(x, { done: 1, va: r.va, vb: r.vb, w: r.w, pts: r.pts }) : x; }),
-    counts: await liveCounts(db, c, today), champion: res[62] ? res[62].w : null, votes, preds,
+    matches: S.M.map(x => { const r = res[x.m]; return r ? Object.assign(x, { done: 1, va: r.va, vb: r.vb, w: r.w }) : x; }),
+    counts: await liveCounts(db, c, today), champion: res[62] ? res[62].w : null, votes,
     armies: (await db.prepare("SELECT * FROM armies").all()).results,
-    me: p && { n: p.n, nick: p.nick, army: p.army, now: p.now_army, allies: [p.ally1, p.ally2].filter(Boolean), year: p.year, points: p.points, hits: p.hits, played: p.played, votes: p.votes, gmToday: p.gm_day === Math.floor(c.now / DAY), gm: p.gm_day >= Math.floor(c.now / DAY) - 1 ? p.gm_streak : 0 }
+    me: p && { n: p.n, nick: p.nick, army: p.army, now: p.now_army, allies: [p.ally1, p.ally2].filter(Boolean), year: p.year, points: p.points, votes: p.votes, gmToday: p.gm_day === Math.floor(c.now / DAY), gm: p.gm_day >= Math.floor(c.now / DAY) - 1 ? p.gm_streak : 0 }
   });
 }
 async function join(b, request, env, db) {
@@ -196,22 +192,15 @@ async function vote(b, request, db) {
   try {
     await db.batch([
       db.prepare("INSERT INTO votes(uid,m,v,t) VALUES(?,?,?,?)").bind(b.uid, x.m, b.v, c.now),
-      db.prepare("INSERT INTO tally(m,v,n,noon,last) VALUES(?,?,1,?,?) ON CONFLICT(m,v) DO UPDATE SET n=n+1,noon=noon+excluded.noon,last=excluded.last").bind(x.m, b.v, c.live ? 0 : 1, c.now),
-      db.prepare("UPDATE players SET votes=votes+1 WHERE uid=?").bind(b.uid), army(db, p.now_army, "votes", 1), ipAdd(db, k)
+      db.prepare("INSERT INTO tally(m,v,n,noon,last) VALUES(?,?,1,?,?) ON CONFLICT(m,v) DO UPDATE SET n=n+1,noon=noon+excluded.noon,last=excluded.last").bind(x.m, b.v, 0, c.now),
+      db.prepare("UPDATE players SET votes=votes+1,points=points+1 WHERE uid=?").bind(b.uid), army(db, p.now_army, "votes", 1), ipAdd(db, k)
     ]);
   } catch (e) { if (await db.prepare("SELECT 1 AS x FROM votes WHERE uid=? AND m=?").bind(b.uid, x.m).first()) return bad("You already voted in this battle", 409); throw e; }
   return json({ ok: true });
 }
-async function predict(b, db) {
-  const r = await battle(b, db); if (r.err) return r.err; const { c, x } = r;
-  if (c.live) return bad("Predictions closed at 12:00 UTC", 409);
-  if (b.g !== x.a && b.g !== x.b) return bad("Pick one of the two coins");
-  await db.prepare("INSERT INTO preds(uid,m,g) VALUES(?,?,?) ON CONFLICT(uid,m) DO UPDATE SET g=excluded.g").bind(b.uid, x.m, b.g).run();
-  return json({ ok: true });
-}
 async function gm(b, db) {
   const p = await me(db, b.uid), d = Math.floor(Date.now() / DAY); if (!p) return bad("Join an army first", 403);
-  const r = await db.prepare("UPDATE players SET gm_streak=CASE WHEN gm_day=? THEN gm_streak+1 ELSE 1 END,gm_day=? WHERE uid=? AND gm_day<?").bind(d - 1, d, b.uid, d).run();
+  const r = await db.prepare("UPDATE players SET gm_streak=CASE WHEN gm_day=? THEN gm_streak+1 ELSE 1 END,points=points+1,gm_day=? WHERE uid=? AND gm_day<?").bind(d - 1, d, b.uid, d).run();
   if (!r.meta.changes) return bad("You already said gm today", 409);
   await army(db, p.now_army, "gms", 1).run(); return json({ ok: true });
 }
@@ -234,7 +223,7 @@ async function adopt(b, db) {
 async function board(db) {
   const row = await db.prepare("SELECT v,t FROM cache WHERE k='board'").first(), now = Date.now();
   if (row && now - row.t < 120000) return JSON.parse(row.v);
-  const v = (await db.prepare("SELECT nick,army,points,hits,played FROM players WHERE nick IS NOT NULL ORDER BY points DESC,hits DESC,n ASC LIMIT 20").all()).results;
+  const v = (await db.prepare("SELECT nick,army,points,votes FROM players WHERE nick IS NOT NULL ORDER BY points DESC,n ASC LIMIT 20").all()).results;
   await db.prepare("INSERT INTO cache(k,v,t) VALUES('board',?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v,t=excluded.t").bind(JSON.stringify(v), now).run();
   return v;
 }
@@ -261,7 +250,6 @@ export default {
         if (!b || !okUid(b.uid)) return bad("Bad request");
         if (p === "/api/join") return await join(b, request, env, db);
         if (p === "/api/vote") return await vote(b, request, db);
-        if (p === "/api/predict") return await predict(b, db);
         if (p === "/api/gm") return await gm(b, db);
         if (p === "/api/nick") return await nick(b, env, db);
         if (p === "/api/adopt") return await adopt(b, db);
