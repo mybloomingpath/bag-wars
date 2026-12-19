@@ -60,7 +60,7 @@ nav{position:fixed;left:0;right:0;bottom:0;background:var(--ink);padding-bottom:
 details summary{font-family:Anton,Impact,sans-serif;font-size:22px;text-transform:uppercase;cursor:pointer}ol{margin:10px 0 0;padding-left:22px}li{margin:6px 0}
 input,select{border:3px solid var(--ink);border-radius:12px;min-height:50px;padding:0 12px;background:#fff;width:100%;font-weight:700}
 .idc{width:100%;border:3px solid var(--ink);border-radius:16px;display:block;aspect-ratio:16/9;background:#16a35f}
-.host{background:#cfe8ff}.ca{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#af{display:flex;flex-direction:column;gap:12px}#af input{margin-top:4px}#af label{font-weight:700}.lnk{background:none;border:0;padding:8px 0;font-weight:700;text-decoration:underline}.host{background:#cfe8ff}.ca{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 footer{max-width:560px;margin:0 auto;font-size:15px}
 @media (prefers-reduced-motion:no-preference){.btn:active,.coin:active,.pill:active{transform:scale(.97)}}
 </style>
@@ -88,13 +88,15 @@ async function act(p,body){if(busy)return false;busy=true;let ok=false;try{await
 
 /* ---------- screens ---------- */
 const how=()=>`<details class="box pad" id="how"${howOpen?" open":""}><summary>How it works</summary><ol><li><b>Pick your army.</b></li><li><b>Vote</b> in today’s battles. One vote in each. Tap a coin twice: pick, then confirm.</li><li><b>Most votes wins.</b> New battles every day at 00:00 UTC.</li></ol><p style="margin-top:10px"><small>Three battles in the groups, the top 2 armies go through. Then it’s win or go home until the final. Every vote or gm gives you 1 point.</small></p></details>`;
+const req={ticker:"",ca:"",x:"",open:false,sent:"",err:""};
+const applyBox=()=>`<details class="box pad" id="apply"${req.open?" open":""}><summary>Coin missing? Apply</summary>${req.sent?`<p style="margin-top:10px" role="status"><b>$${esc(req.sent)} is on the list ✓</b><br>Want to change it? <button class="lnk" data-again="1">Edit application</button></p>`:`<p style="margin:10px 0">This cup is full: 32 coins. Apply for the next one.</p>${req.err?`<div class="err" role="alert">${esc(req.err)}</div>`:""}<form id="af"><label>Ticker<input id="rq-ticker" maxlength="16" autocomplete="off" placeholder="$COIN" required value="${esc(req.ticker)}"></label><label>Contract address (if any)<input id="rq-ca" maxlength="120" autocomplete="off" value="${esc(req.ca)}"></label><label>Coin’s X account (optional)<input id="rq-x" maxlength="16" autocomplete="off" placeholder="@yourcoin" value="${esc(req.x)}"></label><button class="btn y">Send application</button></form>`}</details>`;
 const CA="3Szx3PL2eugBcgpfVu6WyPuTJGkn8D82q2Ke5y1fLoat";
 const foot=()=>`<section class="box pad host"><h2>This game supports $BabyStonks 🍼</h2><p>I’m not the dev, I just support the coin. It doesn’t compete here, and you don’t need it to play.</p><p style="margin-top:8px"><b>CA (Solana)</b><br><span class="ca">${CA}</span></p><button class="btn y" data-ca="1" style="margin-top:10px">Copy CA</button></section><footer><p>For fun only. Not financial advice. Free to play, no wallet. Fan-made and not affiliated with the projects listed. Same rules for every coin.</p></footer>`;
 function joinView(){const ys=[];for(let y=new Date().getUTCFullYear();y>=2009;y--)ys.push(y);
  return (edit?`<h1>Change your army</h1>`:`<h1>Strongest community? Prove it.</h1><p>32 memecoins. 11 days. One cup. Pick your army and vote every day. Most votes wins.</p>`)+
  `<h2>Pick your army</h2> <div class="coins">${S.coins.map(c=>{const m=pick.army===c[0];return `<button class="coin${m?" main":""}${lg(c[0])}" data-pick="${c[0]}" aria-pressed="${m}"><span>${c[1]}</span>${c[0]}</button>`}).join("")}</div>
  <label><b>When did you join crypto?</b><select id="year">${ys.map(y=>`<option${y===pick.year?" selected":""}>${y}</option>`).join("")}</select></label><div id="ts"></div>
- <button class="btn" data-join="1" ${pick.army?"":"disabled"}>${pick.army&&pick.army!=="NONE"?`Join the ${pick.army} army`:"Pick an army first"}</button>${edit?`<button class="btn y" data-cancel="1">Cancel</button>`:""}`+(edit?"":how())+foot()}
+ <button class="btn" data-join="1" ${pick.army?"":"disabled"}>${pick.army&&pick.army!=="NONE"?`Join the ${pick.army} army`:"Pick an army first"}</button>${edit?`<button class="btn y" data-cancel="1">Cancel</button>`:""}`+(edit?"":how()+applyBox())+foot()}
 function fmt(s){s=Math.max(0,Math.floor(s/1000));const d=Math.floor(s/86400),p=x=>String(x).padStart(2,"0");return (d?d+"d ":"")+p(Math.floor(s/3600)%24)+":"+p(Math.floor(s/60)%60)+":"+p(s%60)}
 function target(){const n=Date.now()+skew;if(S.phase==="drawn"&&S.start)return S.start;if(S.phase!=="live")return 0;const d0=S.start+(S.day-1)*864e5;return d0+864e5}
 function card(x){const my=mineSet(),v=S.votes[x.m],c=S.counts[x.m]||{t:0},side=(id,r)=>{const mine=v===id,p=pend[x.m]===id&&!v;return `<button class="side${r?" r":""}${p?" pend":""}${mine?" mine":""}${lg(id)}" style="background:${C[id][2]}" data-vote="${x.m}" data-c="${id}" ${v?"disabled":""}><span>${C[id][1]}</span>${id}<em>${mine?"✓ Your vote":p?"👆 Tap again to confirm":v?"&nbsp;":"Vote"}</em></button>`};
@@ -120,12 +122,12 @@ const champ=()=>`<section class="box pad" style="background:var(--y);text-align:
 function groupBox(g){const t=S.tabs[g],done=t.every(x=>x.p===3);return `<div class="box"><table><thead><tr><th scope="col">Group ${"ABCDEFGH"[g]}</th><th scope="col">Played</th><th scope="col">Lead</th><th scope="col">Pts</th></tr></thead><tbody>${t.map((x,i)=>`<tr class="${i<2&&x.p?"up":""}"><th scope="row" style="text-align:left">${nm(x.id)}</th><td>${x.p}</td><td>${x.lead>0?"+":""}${x.lead}</td><td>${x.pts}</td></tr>`).join("")}</tbody></table></div><p><small>${done?"Top 2 went through.":"Top 2 go through. Lead = sum of winning margins in %, it breaks ties."}</small></p>`}
 const mt=x=>`<div class="mt"><span class="${x.done&&x.w&&x.w!==x.a?"lose":""}">${nm(x.a)}</span><b>${x.done?x.va+" : "+x.vb:"Day "+x.day}</b><span class="${x.done&&x.w&&x.w!==x.b?"lose":""}">${nm(x.b)}</span></div>`;
 function armyList(t,k){const l=S.armies.filter(a=>a.id!=="NONE"&&a[k]>0).sort((a,b)=>b[k]-a[k]||b.members-a.members).slice(0,10);return `<h2>${t}</h2><div class="box">${l.length?l.map((a,i)=>`<div class="li"><span class="a">${i+1}</span><span class="a">${nm(a.id)}</span><b>${a[k]} ${k==="members"?(a[k]===1?"soldier":"soldiers"):(a[k]===1?"vote":"votes")}<br>${a.gms} gm</b></div>`).join(""):`<div class="pad">No one here yet. Be the first.</div>`}</div>`}
-function cupView(){if(!S.groups)return `<h1>Road to the cup</h1><p>Groups appear here after the draw: 8 groups of 4, top 2 go through.</p>${armyList("Biggest armies","members")}${foot()}`;
+function cupView(){if(!S.groups)return `<h1>Road to the cup</h1><p>Groups appear here after the draw: 8 groups of 4, top 2 go through.</p>${armyList("Biggest armies","members")}${applyBox()}${foot()}`;
  if(rnd===null)rnd=S.day>=7?"ko":"gr";if(grp===null)grp=Math.max(0,S.groups.findIndex(g=>S.me&&g.includes(S.me.now)));
  const ko=[["Last 16",48,56],["Quarter-finals",56,60],["Semi-finals",60,62],["Final",62,63]].map(r=>`<h2>${r[0]}</h2><div class="box">${S.matches.slice(r[1],r[2]).map(mt).join("")}</div>`).join("");
  const gr=`<div class="seg">${S.groups.map((_,i)=>`<button data-g="${i}" class="${i===grp?"on":""}" aria-label="Group ${"ABCDEFGH"[i]}">${"ABCDEFGH"[i]}</button>`).join("")}</div>${groupBox(grp)}<div class="box">${S.matches.filter(x=>x.g===grp).map(mt).join("")}</div>`;
  const pl=`<h2>Most active holders</h2><div class="box">${B&&B.length?B.map((p,i)=>`<div class="li"><span class="a">${i+1}</span><span class="a">${em(p.army)} ${esc(p.nick)}</span><b>${p.points} pts<br>${p.votes} vote${p.votes===1?"":"s"}</b></div>`).join(""):`<div class="pad">No nicknames yet. Claim yours in My ID.</div>`}</div>`;
- return (S.phase==="done"?champ():`<h1>Road to the cup</h1>`)+`<div class="seg"><button data-r="gr" class="${rnd==="gr"?"on":""}">Groups</button><button data-r="ko" class="${rnd==="ko"?"on":""}">Knockouts</button></div>${rnd==="gr"?gr:ko}${armyList("Loudest armies",S.day?"votes":"members")}${pl}<p><small>Draw seed: <b style="overflow-wrap:anywhere">${esc(S.seed)}</b>. The same seed always gives the same groups.</small></p>${foot()}`}
+ return (S.phase==="done"?champ():`<h1>Road to the cup</h1>`)+`<div class="seg"><button data-r="gr" class="${rnd==="gr"?"on":""}">Groups</button><button data-r="ko" class="${rnd==="ko"?"on":""}">Knockouts</button></div>${rnd==="gr"?gr:ko}${armyList("Loudest armies",S.day?"votes":"members")}${pl}<p><small>Draw seed: <b style="overflow-wrap:anywhere">${esc(S.seed)}</b>. The same seed always gives the same groups.</small></p>${applyBox()}${foot()}`}
 function meView(){const m=S.me,i=RANKS.findIndex(r=>r[1]===rank(m.points)),nx=RANKS[i+1],pc=nx?Math.round((m.points-RANKS[i][0])/(nx[0]-RANKS[i][0])*100):100;
  return `<img class="idc" id="idc" alt="Your holder ID: class of ${m.year}, ${m.army==="NONE"?"neutral":m.army+" army"}"><button class="btn" data-share="id">Share my ID</button>
  ${m.nick?"":`<section class="box pad"><h3>Claim your nickname</h3><p><small>3-16 letters, numbers, _ or -. Puts you on the leaderboard. You can’t change it later.</small></p><form class="row" id="nf" style="margin-top:10px"><input id="nick" maxlength="16" aria-label="Nickname" autocomplete="off" placeholder="degen_name"><button class="btn y" style="flex:0 0 110px">Claim</button></form></section>`}
@@ -133,7 +135,7 @@ function meView(){const m=S.me,i=RANKS.findIndex(r=>r[1]===rank(m.points)),nx=RA
  <section class="box pad"><div><h3>${rank(m.points)}</h3><small>${nx?`${nx[0]-m.points} points to ${nx[1]}`:"Top rank"}</small></div><div class="prog"><div style="width:${pc}%"></div></div></section>
  ${adoptBox()}${gmBtn()}${S.day<1?`<button class="btn alt" data-edit="1">Change army</button>`:""}<p><small>Your progress lives in this browser. Use the same one every day.</small></p>${foot()}`}
 let last="";
-function render(){const f=document.activeElement,fid=f&&f.id,fv=f&&f.value,ad=$("adopt")&&$("adopt").value;if($("how"))howOpen=$("how").open;
+function render(){const f=document.activeElement,fid=f&&f.id,fv=f&&f.value,ad=$("adopt")&&$("adopt").value;if($("how"))howOpen=$("how").open;if($("apply"))req.open=$("apply").open;
  if(!S){$("app").innerHTML=err?`<div class="err" role="alert">${esc(err)}</div><button class="btn" data-retry="1">Try again</button>`:"<p>Waking up the armies…</p>";return}
  const j=!S.me||edit;$("nav").hidden=!S.me||edit;document.body.className=j?"y":tab==="cup"?"g":"";
  $("top").textContent=S.phase==="live"?`Day ${S.day} of 11`:S.phase==="done"?"Season over":S.me&&S.me.army!=="NONE"?`${em(S.me.army)} ${S.me.army} army`:"32 coins";
@@ -190,12 +192,15 @@ $("sCopy").onclick=async()=>{$("sMsg").textContent=await copy()?"Card copied ✓
 $("sSave").onclick=()=>{const a=document.createElement("a");a.href=$("sImg").src;a.download="bag-wars.png";a.click()};
 const closeShare=()=>{$("share").hidden=true};$("sClose").onclick=closeShare;$("share").onclick=e=>{if(e.target.id==="share")closeShare()};addEventListener("keydown",e=>{if(e.key==="Escape")closeShare()});
 
+async function sendApply(){if(busy)return;busy=true;req.err="";try{await api("/apply",{ticker:req.ticker,ca:req.ca,x:req.x});req.sent=req.ticker.trim().replace(/^\$/,"").toUpperCase()}catch(e){req.err=e.message}busy=false;render()}
 /* ---------- taps ---------- */
 $("nav").onclick=e=>{const b=e.target.closest("[data-tab]");if(b){tab=b.dataset.tab;err="";pend={};render();window.scrollTo({top:0})}};
+$("app").addEventListener("input",e=>{if(e.target.id.startsWith("rq-"))req[e.target.id.slice(3)]=e.target.value});
 $("app").addEventListener("change",e=>{if(e.target.id==="year")pick.year=+e.target.value});
-$("app").addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="nf")act("/nick",{nick:$("nick").value})});
+$("app").addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="af")return sendApply();if(e.target.id==="nf")act("/nick",{nick:$("nick").value})});
 $("app").addEventListener("click",async e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
  if(d.retry)return load();
+ if(d.again){req.sent="";return render()}
  if(d.ca){try{await navigator.clipboard.writeText(CA);t.textContent="Copied ✓"}catch(e){t.textContent="Hold the address to copy"}return}
  if(d.pick){pick.army=pick.army===d.pick?"":d.pick;err="";return render()}
  if(d.join){const n=d.join==="0",ok=await act("/join",{army:n?"NONE":pick.army,allies:[],year:pick.year,token:tsToken});if(ok){edit=false;tab="me";render();window.scrollTo({top:0})}return}
