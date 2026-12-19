@@ -60,6 +60,7 @@ nav{position:fixed;left:0;right:0;bottom:0;background:var(--ink);padding-bottom:
 details summary{font-family:Anton,Impact,sans-serif;font-size:22px;text-transform:uppercase;cursor:pointer}ol{margin:10px 0 0;padding-left:22px}li{margin:6px 0}
 input,select{border:3px solid var(--ink);border-radius:12px;min-height:50px;padding:0 12px;background:#fff;width:100%;font-weight:700}
 .idc{width:100%;border:3px solid var(--ink);border-radius:16px;display:block;aspect-ratio:16/9;background:#16a35f}
+.host{background:#cfe8ff}.ca{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 footer{max-width:560px;margin:0 auto;font-size:15px}
 @media (prefers-reduced-motion:no-preference){.btn:active,.coin:active,.pill:active{transform:scale(.97)}}
 </style>
@@ -87,7 +88,8 @@ async function act(p,body){if(busy)return false;busy=true;let ok=false;try{await
 
 /* ---------- screens ---------- */
 const how=()=>`<details class="box pad" id="how"${howOpen?" open":""}><summary>How it works</summary><ol><li><b>Pick your army.</b></li><li><b>Vote</b> in today’s battles. One vote in each. Tap a coin twice: pick, then confirm.</li><li><b>Most votes wins.</b> New battles every day at 00:00 UTC.</li></ol><p style="margin-top:10px"><small>Three battles in the groups, the top 2 armies go through. Then it’s win or go home until the final. Every vote or gm gives you 1 point.</small></p></details>`;
-const foot=()=>`<footer><p>For fun only. Not financial advice. No prices, no wallet, nothing to buy. Fan-made and not affiliated with the projects listed. Hosted by $BabyStonks 🍼, which does not compete. Same rules for every coin.</p></footer>`;
+const CA="3Szx3PL2eugBcgpfVu6WyPuTJGkn8D82q2Ke5y1fLoat";
+const foot=()=>`<section class="box pad host"><h2>This game supports $BabyStonks 🍼</h2><p>I’m not the dev, I just support the coin. It doesn’t compete here, and you don’t need it to play.</p><p style="margin-top:8px"><b>CA (Solana)</b><br><span class="ca">${CA}</span></p><button class="btn y" data-ca="1" style="margin-top:10px">Copy CA</button></section><footer><p>For fun only. Not financial advice. Free to play, no wallet. Fan-made and not affiliated with the projects listed. Same rules for every coin.</p></footer>`;
 function joinView(){const ys=[];for(let y=new Date().getUTCFullYear();y>=2009;y--)ys.push(y);
  return (edit?`<h1>Change your army</h1>`:`<h1>Strongest community? Prove it.</h1><p>32 memecoins. 11 days. One cup. Pick your army and vote every day. Most votes wins.</p>`)+
  `<h2>Pick your army</h2> <div class="coins">${S.coins.map(c=>{const m=pick.army===c[0];return `<button class="coin${m?" main":""}${lg(c[0])}" data-pick="${c[0]}" aria-pressed="${m}"><span>${c[1]}</span>${c[0]}</button>`}).join("")}</div>
@@ -194,6 +196,7 @@ $("app").addEventListener("change",e=>{if(e.target.id==="year")pick.year=+e.targ
 $("app").addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="nf")act("/nick",{nick:$("nick").value})});
 $("app").addEventListener("click",async e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
  if(d.retry)return load();
+ if(d.ca){try{await navigator.clipboard.writeText(CA);t.textContent="Copied ✓"}catch(e){t.textContent="Hold the address to copy"}return}
  if(d.pick){pick.army=pick.army===d.pick?"":d.pick;err="";return render()}
  if(d.join){const n=d.join==="0",ok=await act("/join",{army:n?"NONE":pick.army,allies:[],year:pick.year,token:tsToken});if(ok){edit=false;tab="me";render();window.scrollTo({top:0})}return}
  if(d.cancel){edit=false;return render()}
