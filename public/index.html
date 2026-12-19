@@ -76,45 +76,43 @@ let uid="";try{uid=localStorage.getItem("bw.uid")||"";if(!uid){uid=crypto.random
 if(!uid)uid="s-"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
 let S=null,C={},B=null,tab="battles",grp=null,rnd=null,err="",pend={},busy=false,skew=0,edit=false,tsToken="",howOpen=false;
 const linkArmy=location.pathname.startsWith("/a/")?decodeURIComponent(location.pathname.slice(3)).toUpperCase():"";
-const pick={army:linkArmy,allies:[],year:2021};
-const RANKS=[[0,"Recruit 🫡"],[30,"Holder 🤝"],[100,"Diamond Hands 💎"],[250,"OG 👑"]];
+const pick={army:linkArmy,year:2021};
+const RANKS=[[0,"Recruit 🫡"],[10,"Holder 🤝"],[30,"Diamond Hands 💎"],[55,"OG 👑"]];
 const rank=p=>RANKS.filter(r=>p>=r[0]).pop()[1];
 const em=c=>C[c]?C[c][1]:"🏳️",nm=c=>c&&c!=="NONE"?`${em(c)} ${c}`:"To be decided",lg=c=>c.length>7?" long":"";
-const mineSet=()=>S.me?new Set([S.me.now,S.me.army,...S.me.allies].filter(x=>x!=="NONE")):new Set();
+const mineSet=()=>S.me?new Set([S.me.now,S.me.army].filter(x=>x!=="NONE")):new Set();
 async function api(p,body){const r=await fetch("/api"+p,body?{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(Object.assign({uid},body))}:{});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Something went wrong. Try again.");return j}
 async function load(){try{S=await api("/state?uid="+encodeURIComponent(uid));skew=S.now-Date.now();C={};S.coins.forEach(c=>C[c[0]]=c);if(pick.army&&!C[pick.army])pick.army="";err="";api("/board").then(b=>{B=b;if(tab==="cup")render()}).catch(()=>{})}catch(e){err=e.message}render()}
 async function act(p,body){if(busy)return false;busy=true;let ok=false;try{await api(p,body);ok=true}catch(e){err=e.message}busy=false;const keep=err;await load();if(!ok){err=keep;render();window.scrollTo({top:0})}return ok}
 
 /* ---------- screens ---------- */
-const how=()=>`<details class="box pad" id="how"${howOpen?" open":""}><summary>How it works</summary><ol><li><b>Pick your army</b> and up to two allies.</li><li><b>Vote</b> in today’s battles. One vote in each, for anyone you like.</li><li><b>Predict</b> the winners before 12:00 UTC. A correct call is 10 points, or 20 if the winner was behind at noon.</li><li>At <b>12:00 UTC</b> scores go live. Call your people!</li><li>Most votes at <b>00:00 UTC</b> wins. Three group battles, top 2 go through, then knockouts until the final.</li></ol></details>`;
+const how=()=>`<details class="box pad" id="how"${howOpen?" open":""}><summary>How it works</summary><ol><li><b>Pick your army.</b></li><li><b>Vote</b> in today’s battles. One vote in each.</li><li><b>Most votes wins.</b> New battles every day at 00:00 UTC.</li></ol><p style="margin-top:10px"><small>Three battles in the groups, the top 2 armies go through. Then it’s win or go home until the final. Every vote or gm gives you 1 point.</small></p></details>`;
 const foot=()=>`<footer><p>For fun only. Not financial advice. No prices, no wallet, nothing to buy. Fan-made and not affiliated with the projects listed. Hosted by $BabyStonks 🍼, which does not compete. Same rules for every coin.</p></footer>`;
 function joinView(){const ys=[];for(let y=new Date().getUTCFullYear();y>=2009;y--)ys.push(y);
- return (edit?`<h1>Change your army</h1>`:`<h1>Strongest community? Prove it.</h1><p>32 memecoins. 11 days. One cup. Pick your army and vote in its battles every day.</p>`)+
- `<h2>Pick your army</h2><p><small>First tap: your main army. Next two: allies (optional). Tap again to remove.</small></p>
- <div class="coins">${S.coins.map(c=>{const m=pick.army===c[0],a=pick.allies.includes(c[0]);return `<button class="coin${m?" main":a?" ally":""}${lg(c[0])}" data-pick="${c[0]}" aria-pressed="${m||a}">${m?"<i>main</i>":a?"<i>ally</i>":""}<span>${c[1]}</span>${c[0]}</button>`}).join("")}</div>
+ return (edit?`<h1>Change your army</h1>`:`<h1>Strongest community? Prove it.</h1><p>32 memecoins. 11 days. One cup. Pick your army and vote every day. Most votes wins.</p>`)+
+ `<h2>Pick your army</h2> <div class="coins">${S.coins.map(c=>{const m=pick.army===c[0];return `<button class="coin${m?" main":""}${lg(c[0])}" data-pick="${c[0]}" aria-pressed="${m}"><span>${c[1]}</span>${c[0]}</button>`}).join("")}</div>
  <label><b>When did you join crypto?</b><select id="year">${ys.map(y=>`<option${y===pick.year?" selected":""}>${y}</option>`).join("")}</select></label><div id="ts"></div>
- <button class="btn" data-join="1" ${pick.army?"":"disabled"}>${pick.army&&pick.army!=="NONE"?`Join the ${pick.army} army`:"Pick an army first"}</button>
- <button class="btn alt" data-join="0">${edit?"Become neutral":"Join as neutral"}</button>${edit?`<button class="btn y" data-cancel="1">Cancel</button>`:""}`+(edit?"":how())+foot()}
+ <button class="btn" data-join="1" ${pick.army?"":"disabled"}>${pick.army&&pick.army!=="NONE"?`Join the ${pick.army} army`:"Pick an army first"}</button>${edit?`<button class="btn y" data-cancel="1">Cancel</button>`:""}`+(edit?"":how())+foot()}
 function fmt(s){s=Math.max(0,Math.floor(s/1000));const d=Math.floor(s/86400),p=x=>String(x).padStart(2,"0");return (d?d+"d ":"")+p(Math.floor(s/3600)%24)+":"+p(Math.floor(s/60)%60)+":"+p(s%60)}
-function target(){const n=Date.now()+skew;if(S.phase==="drawn"&&S.start)return S.start;if(S.phase!=="live")return 0;const d0=S.start+(S.day-1)*864e5;return S.live?d0+864e5:d0+432e5}
-function card(x){const my=mineSet(),v=S.votes[x.m],g=S.preds[x.m],c=S.counts[x.m]||{t:0},both=my.has(x.a)&&my.has(x.b),side=(id,r)=>{const mine=v===id,p=pend[x.m]===id&&!v;return `<button class="side${r?" r":""}${p?" pend":""}${mine?" mine":""}${lg(id)}" style="background:${C[id][2]}" data-vote="${x.m}" data-c="${id}" ${v?"disabled":""}><span>${C[id][1]}</span>${id}<em>${mine?"✓ Your vote":p?"Tap again to confirm":v?"&nbsp;":"Vote"}</em></button>`};
+function target(){const n=Date.now()+skew;if(S.phase==="drawn"&&S.start)return S.start;if(S.phase!=="live")return 0;const d0=S.start+(S.day-1)*864e5;return d0+864e5}
+function card(x){const my=mineSet(),v=S.votes[x.m],c=S.counts[x.m]||{t:0},side=(id,r)=>{const mine=v===id,p=pend[x.m]===id&&!v;return `<button class="side${r?" r":""}${p?" pend":""}${mine?" mine":""}${lg(id)}" style="background:${C[id][2]}" data-vote="${x.m}" data-c="${id}" ${v?"disabled":""}><span>${C[id][1]}</span>${id}<em>${mine?"✓ Your vote":p?"Tap again to confirm":v?"&nbsp;":"Vote"}</em></button>`};
  const tot=c.va+c.vb,w=tot?Math.round(c.va/tot*100):50;
- return `<section class="box" aria-label="${x.a} against ${x.b}">${both?`<div class="tag"><span>💔 Your bags are fighting</span><button data-share="bags" data-m="${x.m}">Share</button></div>`:my.has(x.a)||my.has(x.b)?`<div class="tag"><span>${x.a===S.me.now||x.b===S.me.now?"⚔️ Your battle":"🤝 Your ally is fighting"}</span><button data-share="battle" data-m="${x.m}">Share</button></div>`:""}
+ return `<section class="box" aria-label="${x.a} against ${x.b}">${my.has(x.a)||my.has(x.b)?`<div class="tag"><span>⚔️ Your battle</span><button data-share="battle" data-m="${x.m}">Share</button></div>`:""}
  <div class="sides">${side(x.a)}${side(x.b,1)}</div>
- ${S.live?`<div class="meter"><div style="width:${Math.min(82,Math.max(18,w))}%">${c.va}</div><div>${c.vb}</div></div>${g?`<div class="pred"><b>Your prediction: ${g}</b></div>`:""}`:`<div class="pred"><b>Who will win?</b>${[x.a,x.b].map(i=>`<button class="pill${g===i?" on":""}" data-pred="${x.m}" data-c="${i}" aria-pressed="${g===i}">${i}</button>`).join("")}</div><div class="pred"><b>${c.t} vote${c.t===1?"":"s"} so far</b></div>`}</section>`}
+ <div class="meter"><div style="width:${Math.min(82,Math.max(18,w))}%">${c.va}</div><div>${c.vb}</div></div></section>`}
 function myMatch(){const d=S.phase==="done"?11:S.day-1;return S.me&&S.matches.find(x=>x.day===d&&x.done&&(x.a===S.me.now||x.b===S.me.now))}
 function yesterday(){const x=myMatch();if(!x)return"";const me=S.me.now,won=x.w===me,ko=x.m>=48;
  return `<section class="box pad" style="background:${won?"var(--g)":"#fff"}"><h2>${won?"We held. We won.":!x.w?"A draw. Still standing.":ko?"Still holding. See you next season 🤝":"We lost one. Still in it?"}</h2><p>${em(x.a)} ${x.a} ${x.va} : ${x.vb} ${x.b} ${em(x.b)}</p>${won?`<div style="margin-top:10px"><button class="btn" data-share="win" data-m="${x.m}">Share the win</button></div>`:""}</section>`}
 function adoptBox(){if(!S.me||S.phase!=="live"||!(S.me.now==="NONE"||S.out.includes(S.me.now)))return"";const l=S.coins.filter(c=>!S.out.includes(c[0]));
- return `<section class="box pad"><h3>${S.me.now==="NONE"?"Pick a side for the cup?":"Your army is out. Back a friend?"}</h3><p><small>${S.me.army!=="NONE"?`${S.me.army} stays on your ID forever.`:"Optional."}</small></p><div class="row" style="margin-top:10px"><select id="adopt" aria-label="Army to support">${l.map(c=>`<option value="${c[0]}">${c[1]} ${c[0]}</option>`).join("")}</select><button class="btn y" data-adopt="1">Support</button></div></section>`}
+ return `<section class="box pad"><h3>Your army is out. Back a friend?</h3><p><small>${S.me.army!=="NONE"?`${S.me.army} stays on your ID forever.`:"Optional."}</small></p><div class="row" style="margin-top:10px"><select id="adopt" aria-label="Army to support">${l.map(c=>`<option value="${c[0]}">${c[1]} ${c[0]}</option>`).join("")}</select><button class="btn y" data-adopt="1">Support</button></div></section>`}
 function battlesView(){
- if(S.phase==="open")return `<h1>Armies are gathering</h1><p>The draw comes first, then the battles. Until then: bring your people and say gm.</p>${gmBtn()}<button class="btn" data-share="id">Share your ID</button>${armyList("Biggest armies","members")}${how()}${foot()}`;
+ if(S.phase==="open")return `<h1>Armies are gathering</h1><p>The draw comes first, then the battles. Until then, bring your people.</p>${gmBtn()}<button class="btn" data-share="id">Share your ID</button>${armyList("Biggest armies","members")}${how()}${foot()}`;
  if(S.phase==="drawn")return `${S.start?`<div class="bar"><div><div class="a" style="font-size:22px">First battles in</div><small>00:00 UTC</small></div><div class="a t" id="timer"></div></div>`:""}<h1>The draw is in</h1>${gmBtn()}${S.me.army!=="NONE"?groupBox(S.groups.findIndex(g=>g.includes(S.me.army))):""}<button class="btn" data-tabgo="cup">See all 8 groups</button>${how()}${foot()}`;
  if(S.phase==="done")return champ()+yesterday()+armyList("Loudest armies","votes")+foot();
  const my=mineSet(),gi=S.groups.findIndex(g=>g.includes(S.me.now)),sc=x=>x.a===S.me.now||x.b===S.me.now?0:my.has(x.a)||my.has(x.b)?1:x.g!==undefined&&x.g===gi?2:3,l=S.matches.filter(x=>x.day===S.day).sort((a,b)=>sc(a)-sc(b)||a.m-b.m),left=l.filter(x=>!S.votes[x.m]).length;
  const first=l.find(x=>S.live&&(x.a===S.me.now||x.b===S.me.now)),c=first&&S.counts[first.m];let cry="";
  if(first&&c){const a=first.a===S.me.now?c.va:c.vb,b=first.a===S.me.now?c.vb:c.va,d=b-a;cry=`<section class="box pad" style="background:${d>0?"var(--o)":"var(--g)"}"><h2>${d>0?`${d} vote${d===1?"":"s"} behind. Wake up the army.`:d<0?`${-d} vote${d===-1?"":"s"} ahead. Don’t sleep.`:"Dead even. One vote decides it."}</h2><div style="margin-top:10px"><button class="btn" data-share="battle" data-m="${first.m}">Call your people</button></div></section>`}
- return `<div class="bar"><div><div class="a" style="font-size:22px">${S.live?"Raid time":"Scores are hidden"}</div><small>${S.live?"Scores are live until 00:00":"Vote and predict before noon"}</small></div><div class="a t" id="timer"></div></div>${yesterday()}${cry}${adoptBox()}<h1 style="font-size:34px">${{7:"Last 16",8:"Last 16",9:"Quarter-finals",10:"Semi-finals",11:"The final 🏆"}[S.day]||"Today’s battles"}</h1><p>${left?`${left} battle${left===1?"":"s"} waiting for your vote.`:"You voted in every battle today 💎"}</p>${l.map(card).join("")}${gmBtn()}${how()}${foot()}`}
+ return `<div class="bar"><div><div class="a" style="font-size:22px">Battles end in</div><small>Most votes wins</small></div><div class="a t" id="timer"></div></div>${yesterday()}${cry}${adoptBox()}<h1 style="font-size:34px">${{7:"Last 16",8:"Last 16",9:"Quarter-finals",10:"Semi-finals",11:"The final 🏆"}[S.day]||"Today’s battles"}</h1><p>${left?`${left} battle${left===1?"":"s"} waiting for your vote.`:"You voted in every battle today 💎"}</p>${l.map(card).join("")}${gmBtn()}${how()}${foot()}`}
 const gmBtn=()=>S.me?`<button class="btn y" data-gm="1" ${S.me.gmToday?"disabled":""}>${S.me.gmToday?`gm sent ☀️ Streak: ${S.me.gm}`:"Say gm to the army ☀️"}</button>`:"";
 const champ=()=>`<section class="box pad" style="background:var(--y);text-align:center"><div style="font-size:80px;line-height:1.2">🏆</div><h1>${em(S.champion)} ${S.champion}</h1><p><b>Strongest community of the season.</b></p></section>`;
 function groupBox(g){const t=S.tabs[g],done=t.every(x=>x.p===3);return `<div class="box"><table><thead><tr><th scope="col">Group ${"ABCDEFGH"[g]}</th><th scope="col">Played</th><th scope="col">Lead</th><th scope="col">Pts</th></tr></thead><tbody>${t.map((x,i)=>`<tr class="${i<2&&x.p?"up":""}"><th scope="row" style="text-align:left">${nm(x.id)}</th><td>${x.p}</td><td>${x.lead>0?"+":""}${x.lead}</td><td>${x.pts}</td></tr>`).join("")}</tbody></table></div><p><small>${done?"Top 2 went through.":"Top 2 go through. Lead = sum of winning margins in %, it breaks ties."}</small></p>`}
@@ -124,14 +122,14 @@ function cupView(){if(!S.groups)return `<h1>Road to the cup</h1><p>Groups appear
  if(rnd===null)rnd=S.day>=7?"ko":"gr";if(grp===null)grp=Math.max(0,S.groups.findIndex(g=>S.me&&g.includes(S.me.now)));
  const ko=[["Last 16",48,56],["Quarter-finals",56,60],["Semi-finals",60,62],["Final",62,63]].map(r=>`<h2>${r[0]}</h2><div class="box">${S.matches.slice(r[1],r[2]).map(mt).join("")}</div>`).join("");
  const gr=`<div class="seg">${S.groups.map((_,i)=>`<button data-g="${i}" class="${i===grp?"on":""}" aria-label="Group ${"ABCDEFGH"[i]}">${"ABCDEFGH"[i]}</button>`).join("")}</div>${groupBox(grp)}<div class="box">${S.matches.filter(x=>x.g===grp).map(mt).join("")}</div>`;
- const pl=`<h2>Top predictors</h2><div class="box">${B&&B.length?B.map((p,i)=>`<div class="li"><span class="a">${i+1}</span><span class="a">${em(p.army)} ${esc(p.nick)}</span><b>${p.points} pts<br>${p.hits}/${p.played} right</b></div>`).join(""):`<div class="pad">No nicknames yet. Claim yours in My ID.</div>`}</div>`;
+ const pl=`<h2>Most active holders</h2><div class="box">${B&&B.length?B.map((p,i)=>`<div class="li"><span class="a">${i+1}</span><span class="a">${em(p.army)} ${esc(p.nick)}</span><b>${p.points} pts<br>${p.votes} vote${p.votes===1?"":"s"}</b></div>`).join(""):`<div class="pad">No nicknames yet. Claim yours in My ID.</div>`}</div>`;
  return (S.phase==="done"?champ():`<h1>Road to the cup</h1>`)+`<div class="seg"><button data-r="gr" class="${rnd==="gr"?"on":""}">Groups</button><button data-r="ko" class="${rnd==="ko"?"on":""}">Knockouts</button></div>${rnd==="gr"?gr:ko}${armyList("Loudest armies",S.day?"votes":"members")}${pl}<p><small>Draw seed: <b style="overflow-wrap:anywhere">${esc(S.seed)}</b>. The same seed always gives the same groups.</small></p>${foot()}`}
 function meView(){const m=S.me,i=RANKS.findIndex(r=>r[1]===rank(m.points)),nx=RANKS[i+1],pc=nx?Math.round((m.points-RANKS[i][0])/(nx[0]-RANKS[i][0])*100):100;
  return `<img class="idc" id="idc" alt="Your holder ID: class of ${m.year}, ${m.army==="NONE"?"neutral":m.army+" army"}"><button class="btn" data-share="id">Share my ID</button>
  ${m.nick?"":`<section class="box pad"><h3>Claim your nickname</h3><p><small>3-16 letters, numbers, _ or -. Puts you on the leaderboard. You can’t change it later.</small></p><form class="row" id="nf" style="margin-top:10px"><input id="nick" maxlength="16" aria-label="Nickname" autocomplete="off" placeholder="degen_name"><button class="btn y" style="flex:0 0 110px">Claim</button></form></section>`}
- <div class="st"><div class="box"><div class="a">${m.points}</div><small>points</small></div><div class="box"><div class="a">${m.votes}</div><small>votes</small></div><div class="box"><div class="a">${m.played?Math.round(m.hits/m.played*100)+"%":"–"}</div><small>right calls</small></div></div>
+ <div class="st"><div class="box"><div class="a">${m.points}</div><small>points</small></div><div class="box"><div class="a">${m.votes}</div><small>votes</small></div><div class="box"><div class="a">${m.gm}</div><small>gm streak</small></div></div>
  <section class="box pad"><div class="row" style="align-items:baseline"><h3>${rank(m.points)}</h3><small style="text-align:right">${nx?`${nx[0]-m.points} points to ${nx[1]}`:"Top rank"}</small></div><div class="prog"><div style="width:${pc}%"></div></div></section>
- ${adoptBox()}${gmBtn()}${S.day<1?`<button class="btn alt" data-edit="1">Change army or allies</button>`:""}<p><small>Your progress lives in this browser. Use the same one every day.</small></p>${foot()}`}
+ ${adoptBox()}${gmBtn()}${S.day<1?`<button class="btn alt" data-edit="1">Change army</button>`:""}<p><small>Your progress lives in this browser. Use the same one every day.</small></p>${foot()}`}
 let last="";
 function render(){const f=document.activeElement,fid=f&&f.id,fv=f&&f.value,ad=$("adopt")&&$("adopt").value;if($("how"))howOpen=$("how").open;
  if(!S){$("app").innerHTML=err?`<div class="err" role="alert">${esc(err)}</div><button class="btn" data-retry="1">Try again</button>`:"<p>Waking up the armies…</p>";return}
@@ -162,27 +160,26 @@ async function drawCard(kind,x){try{await Promise.all([document.fonts.load("80px
   A(`CLASS OF ${m.year}`,54,108,124);M(`HOLDER ID #${String(m.n).padStart(4,"0")}`,24,1092,112,{al:"right"});
   R(108,198,250,290,16,m.army==="NONE"?"#fff":C[m.army][2],5);E(m.army==="NONE"?"🏳️":em(m.army),150,233,398,"center");
   M("NAME",22,398,222,{w:400});A(who,78,398,310,{max:680});M("ARMY",22,398,360,{w:400});A(m.army==="NONE"?"NEUTRAL":"$"+m.army,50,398,420,{max:270});M("POINTS",22,700,360,{w:400});A(String(m.points),50,700,420);M("GM STREAK",22,880,360,{w:400});A(String(m.gm),50,880,420);
-  M(m.allies.length?"Allies: "+m.allies.map(a=>"$"+a).join(", "):m.year<=2022?"Survived 2022. Still says gm.":"New here. Already says gm.",26,398,478,{max:690});
+  M(m.year<=2022?"Survived 2022. Still says gm.":"New here. Already says gm.",26,398,478,{max:690});
   M("Rank: "+rank(m.points),24,108,536);
   g.save();g.translate(965,525);g.rotate(-.12);g.font="40px Anton,Impact,sans-serif";const st=m.year<=2021?"NEVER SOLD":m.year<=2023?"STILL HOLDING":"STILL LEARNING",w=g.measureText(st).width;g.strokeStyle="#d4261c";g.lineWidth=6;g.beginPath();g.roundRect(-w/2-18,-42,w+36,62,12);g.stroke();g.fillStyle="#d4261c";g.textAlign="center";g.fillText(st,0,6);g.restore();foot("#fff")}
  else if(kind==="win"){const won=x.w,lost=won===x.a?x.b:x.a,vw=won===x.a?x.va:x.vb,vl=won===x.a?x.vb:x.va;g.fillStyle="#16c172";g.fillRect(0,0,W,HH);for(let i=0;i<5;i++){g.fillStyle="#ffd21f";const h=80+i*16,X=760+i*62,Y=520-i*52-h;g.fillRect(X,Y,38,h);g.lineWidth=4;g.strokeStyle=INK;g.strokeRect(X,Y,38,h)}
-  A("WE HELD.",190,56,236);A("WE WON.",190,56,444);M(`${em(won)} ${won} army beat ${lost} ${vw.toLocaleString("en")} : ${vl.toLocaleString("en")}`,30,60,522,{max:1080});M(x.pts===20?"Down at noon. Came back by midnight.":"The community showed up.",30,60,566);
+  A("WE HELD.",190,56,236);A("WE WON.",190,56,444);M(`${em(won)} ${won} army beat ${lost} ${vw.toLocaleString("en")} : ${vl.toLocaleString("en")}`,30,60,522,{max:1080});M("The community showed up.",30,60,566);
   g.save();g.translate(1060,96);g.rotate(.07);R(-100,-36,200,66,12,INK);A("WAGMI 🤝",34,0,10,{c:"#fff",al:"center"});g.restore();foot(INK)}
- else{const bags=kind==="bags",n=S.counts[x.m]||{},us=m&&(x.b===m.now||(!bags&&x.a!==m.now&&m.allies.includes(x.b)))?x.b:x.a,th=us===x.a?x.b:x.a,u=us===x.a?n.va:n.vb,t=us===x.a?n.vb:n.va;
+ else{const n=S.counts[x.m]||{},us=m&&(x.b===m.now)?x.b:x.a,th=us===x.a?x.b:x.a,u=us===x.a?n.va:n.vb,t=us===x.a?n.vb:n.va;
   g.fillStyle=C[us][2];g.fillRect(0,0,W,HH);g.beginPath();g.moveTo(684,0);g.lineTo(W,0);g.lineTo(W,HH);g.lineTo(516,HH);g.fillStyle=C[th][2];g.fill();g.beginPath();g.moveTo(684,0);g.lineTo(516,HH);g.lineWidth=6;g.strokeStyle=INK;g.stroke();
-  A(bags?"MY BAGS ARE FIGHTING 💔":"I'M FIGHTING FOR",40,56,84,{max:560});M(`DAY ${x.day} · ${S.live?"LIVE":"VOTE NOW"}`,26,1144,78,{al:"right"});
+  A("I'M FIGHTING FOR",40,56,84,{max:560});M(`DAY ${x.day} · LIVE`,26,1144,78,{al:"right"});
   E(C[us][1],130,52,262);E(C[th][1],130,1148,262,"right");A(us,180,56,450,{max:440});A(th,180,1144,450,{max:440,al:"right"});
   g.beginPath();g.arc(600,370,66,0,7);g.fillStyle=INK;g.fill();A("VS",60,600,393,{c:"#fff",al:"center"});
   if(S.live&&u!==undefined){const tot=u+t,p=tot?u/tot:.5,bw=1088;R(56,490,bw,60,14,"#fff");g.save();g.beginPath();g.roundRect(56,490,bw,60,14);g.clip();g.fillStyle=INK;g.fillRect(56,490,bw*p,60);g.restore();R(56,490,bw,60,14,null,5);
    if(p>.12)A(String(u),34,76,533,{c:"#fff"});if(p<.88)A(String(t),34,1124,533,{al:"right"});
-   const d=t-u;plate(bags?"I CAN ONLY SAVE ONE. WHO ARE YOU PICKING?":d>0?`WE'RE ${d} VOTE${d===1?"":"S"} BEHIND. WAKE UP THE ARMY.`:d<0?`WE'RE ${-d} AHEAD. DON'T SLEEP.`:"DEAD EVEN. ONE VOTE DECIDES IT.",34,598)}
-  else plate(bags?"I CAN ONLY SAVE ONE. WHO ARE YOU PICKING?":"SCORES ARE HIDDEN UNTIL 12:00 UTC. SHOW UP.",40,560);foot(INK)}
+   const d=t-u;plate(d>0?`WE'RE ${d} VOTE${d===1?"":"S"} BEHIND. WAKE UP THE ARMY.`:d<0?`WE'RE ${-d} AHEAD. DON'T SLEEP.`:"DEAD EVEN. ONE VOTE DECIDES IT.",34,598)}
+  else plate("SHOW UP AND VOTE.",40,560);foot(INK)}
  return c}
 let sh=null;
 function shareText(k,x){const m=S.me,tail=" ⚔️ Bag Wars";if(k==="id")return m.army==="NONE"?`Class of ${m.year}. Neutral, for now.${tail}`:`Class of ${m.year}. Fighting for $${m.army} 💎\n\nWhich memecoin has the strongest community?${tail}`;
- if(k==="bags")return `My bags are fighting each other 💔\n\n$${x.a} vs $${x.b}. I can only save one. Who are you picking?${tail}`;
  if(k==="win"){const l=x.w===x.a?x.b:x.a;return `We held. We won. $${x.w} beat $${l} 🤝\n\nWho's next?${tail}`}
- const us=x.b===m.now||(x.a!==m.now&&m.allies.includes(x.b))?x.b:x.a,c=S.counts[x.m]||{},d=us===x.a?c.vb-c.va:c.va-c.vb;return S.live&&d>0?`$${us} army, wake up! We're ${d} vote${d===1?"":"s"} behind $${us===x.a?x.b:x.a} 🚨${tail}`:`I'm fighting for $${us} against $${us===x.a?x.b:x.a} today. Show up!${tail}`}
+ const us=x.b===m.now?x.b:x.a,c=S.counts[x.m]||{},d=us===x.a?c.vb-c.va:c.va-c.vb;return S.live&&d>0?`$${us} army, wake up! We're ${d} vote${d===1?"":"s"} behind $${us===x.a?x.b:x.a} 🚨${tail}`:`I'm fighting for $${us} against $${us===x.a?x.b:x.a} today. Show up!${tail}`}
 async function openShare(k,mid){const x=S.matches[mid],c=await drawCard(k,x);c.toBlob(b=>{const us=k==="win"?x.w:S.me.now!=="NONE"?S.me.now:S.me.army;sh={b,f:new File([b],"bag-wars.png",{type:"image/png"}),text:shareText(k,x),url:location.origin+(us!=="NONE"?"/a/"+us:"/")};$("sImg").src=URL.createObjectURL(b);const n=canFile();$("sMsg").textContent=n?"The card is attached for you. Pick X in the next window.":"We copy the card for you. Paste it into the post with Ctrl+V (⌘V on Mac).";$("share").hidden=false;$("sX").focus()},"image/png")}
 const canFile=()=>{try{return !!(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[sh.f]}))}catch(e){return false}};
 const copy=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":sh.b})]);return true}catch(e){return false}};
@@ -197,12 +194,11 @@ $("app").addEventListener("change",e=>{if(e.target.id==="year")pick.year=+e.targ
 $("app").addEventListener("submit",e=>{e.preventDefault();if(e.target.id==="nf")act("/nick",{nick:$("nick").value})});
 $("app").addEventListener("click",async e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
  if(d.retry)return load();
- if(d.pick){const c=d.pick;if(pick.army===c){pick.army=pick.allies.shift()||""}else if(pick.allies.includes(c))pick.allies=pick.allies.filter(x=>x!==c);else if(!pick.army||pick.army==="NONE")pick.army=c;else if(pick.allies.length<2)pick.allies.push(c);else{err="One main army and two allies is the limit. Tap one to remove it.";render();return}err="";return render()}
- if(d.join){const n=d.join==="0",ok=await act("/join",{army:n?"NONE":pick.army,allies:n?[]:pick.allies,year:pick.year,token:tsToken});if(ok){edit=false;tab="me";render();window.scrollTo({top:0})}return}
+ if(d.pick){pick.army=pick.army===d.pick?"":d.pick;err="";return render()}
+ if(d.join){const n=d.join==="0",ok=await act("/join",{army:n?"NONE":pick.army,allies:[],year:pick.year,token:tsToken});if(ok){edit=false;tab="me";render();window.scrollTo({top:0})}return}
  if(d.cancel){edit=false;return render()}
- if(d.edit){edit=true;pick.army=S.me.army==="NONE"?"":S.me.army;pick.allies=S.me.allies.slice();pick.year=S.me.year;render();return window.scrollTo({top:0})}
+ if(d.edit){edit=true;pick.army=S.me.army==="NONE"?"":S.me.army;pick.year=S.me.year;render();return window.scrollTo({top:0})}
  if(d.vote){const m=+d.vote;if(pend[m]===d.c){pend={};return act("/vote",{m,v:d.c})}pend={[m]:d.c};return render()}
- if(d.pred)return act("/predict",{m:+d.pred,g:d.c});
  if(d.gm)return act("/gm",{});
  if(d.adopt)return act("/adopt",{army:$("adopt").value});
  if(d.share)return openShare(d.share,+d.m);
